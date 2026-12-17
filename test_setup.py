@@ -7,6 +7,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install as setup
@@ -37,6 +38,30 @@ class SetupTests(unittest.TestCase):
         setup.restore(self.home, next(self.home.glob("fastsh-backup-*")))
         self.assertEqual([p.read_bytes() for p in (self.cfg, self.rule)], before)
         self.assertFalse((self.home / setup.APP / "fastsh.exe").exists())
+
+    def test_default_no_update_or_benchmark(self):
+        with mock.patch("releases.latest", side_effect=AssertionError("update check")), \
+             mock.patch("benchmark.measure", side_effect=AssertionError("benchmark")), \
+             mock.patch("releases.powershell", return_value=Path(sys.executable)):
+            setup.install(self.home, True, self.exe, with_ps=True)
+        cfg = tomllib.loads(self.cfg.read_text("utf8"))
+        self.assertNotIn("tools", cfg["mcp_servers"]["fastsh_io"])
+        self.assertNotIn("approval_mode", self.cfg.read_text("utf8"))
+        with self.cfg.open("ab") as f:
+            f.write(b'[mcp_servers.fastsh_io.tools.read_files]\napproval_mode="writes"\n')
+        self.assertNotIn(self.cfg, setup.plan(self.home, Path(sys.executable)))
+
+    def test_release_selection(self):
+        repo = setup.releases.FAST
+        _, name, digest, _ = setup.releases.pinned(repo)
+        meta = dict(tag_name="v1.6.0", draft=False, prerelease=False,
+                    assets=[dict(name=name, digest="sha256:" + "a" * 64)])
+        with mock.patch("releases.download", return_value=json.dumps(meta).encode()):
+            self.assertEqual(setup.releases.latest(repo)[0], "1.6.0")
+        meta["prerelease"] = True
+        with mock.patch("releases.download", return_value=json.dumps(meta).encode()):
+            with self.assertRaises(ValueError):
+                setup.releases.latest(repo)
 
     def test_conflicts(self):
         self.cfg.write_bytes(b'[mcp_servers.fastsh_io]\ncommand = "other"\n')
@@ -76,7 +101,7 @@ class SetupTests(unittest.TestCase):
         listed, denied = call([], [dict(id=1, method="tools/list"),
                                    dict(id=2, method="tools/call", params={"name": "copy_files"})])
         self.assertEqual({v["name"] for v in listed["tools"] if v["annotations"]["readOnlyHint"]},
-                         set(setup.TOOLS))
+                         {"read_files", "list_files", "search_files"})
         self.assertTrue(denied["isError"])
         pair = {"source": "中文 文件.txt", "target": "copy.txt"}
         query = dict(folder=".", glob="*.txt")
