@@ -2,7 +2,7 @@
 
 把下面这段话发给 Codex，即可让它在你的 Windows 电脑上安装 [fastsh](https://github.com/QwinkleTee/fastsh) 1.5.0 和常驻 MCP 适配器。只增加与文件操作有关的全局偏好，保留你现有的设置。
 
-> 请按 https://github.com/Windzp1313/codex-fastsh 的 README 为我的 Windows Codex 全局部署 fastsh_io。先预览和备份，再增量合并。冲突时由你按我现有的规则去重优化，保留我的沙箱与审批权限。完成后验证并告诉我如何回滚。
+> 请按 https://github.com/Windzp1313/codex-fastsh 的说明，为我的 Windows Codex 全局部署 fastsh_io。先备份，再增量合并规则，冲突时优先优化执行效率。完成后验证并说明如何回滚。
 
 ## 能做什么
 
